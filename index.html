@@ -83,6 +83,7 @@ const PL=()=>L(D.people);const P=id=>(D.people||{})[id];
 const DEV=(()=>{let d=ls("dev");if(!d){d=Date.now().toString(36)+Math.random().toString(36).slice(2,8);ls("dev",d)}return d})();
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const t2m=t=>{const[a,b]=(t||"0:0").split(":");return(+a||0)*60+(+b||0)};
+const dayDiff=(a,b)=>{const x=(a||"").split("-").map(Number),y=(b||"").split("-").map(Number);return Math.round((Date.UTC(y[0],y[1]-1,y[2])-Date.UTC(x[0],x[1]-1,x[2]))/864e5)};
 const hh=t=>{const[a,b]=(t||"").split(":");return(+a)+"h"+(+b?b:"")};
 const N=()=>Math.max(1,Math.min(14,+C.days||7));
 const dd=i=>{const d=new Date(C.start+"T12:00:00");d.setDate(d.getDate()+i);return d};
@@ -98,6 +99,7 @@ const ss=o=>JSON.stringify(o,(k,v)=>v&&typeof v==="object"?Object.fromEntries(Ob
 const url=p=>base+"/sejour"+(p?"/"+p:"")+".json";
 
 function setp(p,v){if(p.startsWith("cfg/meals/")&&!(D.cfg&&D.cfg.mealsInit)){D.cfg=D.cfg||{};D.cfg.meals=JSON.parse(JSON.stringify(C.meals));D.cfg.mealsInit=true;Q.push({p:"cfg/meals",v:D.cfg.meals},{p:"cfg/mealsInit",v:true})}const k=p.split("/");let o=D;for(let i=0;i<k.length-1;i++)o=o[k[i]]=(o[k[i]]&&typeof o[k[i]]==="object")?o[k[i]]:{};const l=k[k.length-1];if(v==null)delete o[l];else o[l]=v;Q.push({p,v:v==null?null:v});persist();sync();render();flush()}
+function setBatch(updates){updates.forEach(({p,v})=>{const k=p.split("/");let o=D;for(let i=0;i<k.length-1;i++)o=o[k[i]]=(o[k[i]]&&typeof o[k[i]]==="object")?o[k[i]]:{};const l=k[k.length-1];if(v==null)delete o[l];else o[l]=v;Q.push({p,v:v==null?null:v})});persist();sync();render();flush()}
 async function flush(){if(fl||!base)return;fl=1;try{while(Q.length){const r=await fetch(url(Q[0].p),{method:"PUT",body:JSON.stringify(Q[0].v)});if(!r.ok)throw 0;Q.shift();persist()}}catch(e){}fl=0;net()}
 async function poll(){if(!base||document.hidden||Q.length||fl)return;try{const r=await fetch(url());if(!r.ok)throw 0;const j=(await r.json())||{};if(ss(j)!==ss(D)){D=j;persist();sync();render()}net(1)}catch(e){net(0)}}
 function net(ok){const s=$("#st");s.textContent=Q.length?"⏳ "+Q.length+" en attente":(ok===0||!navigator.onLine?"○ Hors ligne":"● Synchronisé");if(Q.length&&navigator.onLine)flush()}
@@ -191,7 +193,7 @@ function vPeople(){
   for(let d=0;d<n;d++){const c=cov(p,d),on=c>0,edge=d===a||d===z,t=!on?"":d===a&&d===z?hh(p.arrT).replace("h","–")+hh(p.depT):d===a?"▶"+hh(p.arrT):d===z?hh(p.depT)+"◀":c<1440?"◐":"";g+=`<div class="cell" data-act="cell" data-id="${p.id}" data-d="${d}" style="${on?`background:${c>=1440&&!edge?col:pale}`:""}">${t}</div>`}
   g+=`<div class="gr">${inp("people/"+p.id+"/note",p.note,"…")}</div>`});
  g+=`<div class="gn" style="cursor:default">Total</div>`;for(let d=0;d<n;d++)g+=`<div><b>${cnt(ps.filter(p=>cov(p,d)>0))}</b></div>`;g+=`<div></div></div></div>`;
- const p=P(S.sel),opts=v=>Array.from({length:n},(_,i)=>`<option value="${i}" ${i===v?"selected":""}>${esc(dl(i,{weekday:"short",day:"numeric",month:"short"}))}</option>`).join("");
+ const p=P(S.sel),opts=v=>{const out=Array.from({length:n},(_,i)=>`<option value="${i}" ${i===+v?"selected":""}>${esc(dl(i,{weekday:"short",day:"numeric",month:"short"}))}</option>`);const k=+v;if(Number.isFinite(k)&&(k<0||k>=n))out.unshift(`<option value="${k}" selected>⚠️ ${esc(dl(k,{weekday:"short",day:"numeric",month:"short"}))} · hors durée du séjour</option>`);return out.join("")};
  const ab=p?L(p.abs).map(x=>{const b=`people/${S.sel}/abs/${x.id}/`;return`<div class="row" style="margin-top:6px"><span class="sub">🚫 Du</span><select data-p="${b}d1" data-num="1">${opts(x.d1||0)}</select><input type="time" data-p="${b}t1" value="${esc(x.t1||"09:00")}"><span class="sub">au</span><select data-p="${b}d2" data-num="1">${opts(x.d2||0)}</select><input type="time" data-p="${b}t2" value="${esc(x.t2||"18:00")}"><button class="x" data-act="delAbs" data-id="${x.id}">🗑</button></div>`}).join(""):"";
  const ed=p?`<div class="card" id="pedit"><div class="row"><div class="grow">${inp("people/"+S.sel+"/n",p.n,"Prénom",'style="width:100%"')}</div><button class="x" data-act="selClose">✕</button><button class="x" data-act="delPerson">🗑</button></div><div class="row"><div class="grow"><label class="f">Nombre d’adultes</label><input type="number" min="1" max="20" data-p="people/${S.sel}/ad" data-num="1" value="${ad(p)}"></div><div class="grow"><label class="f">Couchage</label><select data-p="people/${S.sel}/room" style="width:100%"><option value="">—</option>${L(D.rooms).map(r=>`<option value="${r.id}" ${p.room===r.id?"selected":""}>${esc(r.n)}</option>`).join("")}</select></div></div><div class="row"><div class="grow"><label class="f">Arrivée</label><select data-p="people/${S.sel}/arr" data-num="1">${opts(p.arr||0)}</select> <input type="time" data-p="people/${S.sel}/arrT" value="${esc(p.arrT||"14:00")}"></div><div class="grow"><label class="f">Départ</label><select data-p="people/${S.sel}/dep" data-num="1">${opts(p.dep==null?n-1:p.dep)}</select> <input type="time" data-p="people/${S.sel}/depT" value="${esc(p.depT||"16:00")}"></div></div><label class="f">Absences pendant le séjour</label>${ab||'<div class="empty">Aucune</div>'}<button class="g" style="margin-top:8px" data-act="addAbs">+ Absence</button></div>`:'<div class="sub">Touche un prénom pour régler précisément les horaires et les absences.</div>';
  return`<div class="row" style="margin-bottom:10px"><div class="grow sub">${cnt(ps)} personne(s)</div><button class="b" data-act="addPerson">+ Ajouter</button></div><div class="row" style="margin-bottom:8px"><span class="sub">Toucher une case :</span><button class="g ${S.tool!=="abs"?"on":""}" data-act="tool" data-t="pres">✏️ Arrivée / départ</button><button class="g ${S.tool==="abs"?"on":""}" data-act="tool" data-t="abs">🚫 Absence</button></div>`+g+ed+vRooms()}
@@ -820,7 +822,7 @@ function render(){
  const a=document.activeElement,key=a&&$("#app").contains(a)&&(a.dataset.p||a.id)?{k:a.dataset.p||a.id,p:!!a.dataset.p,v:a.value,s:a.selectionStart,e:a.selectionEnd}:null,sx=$(".gw")?$(".gw").scrollLeft:0;
  $("#ttl").textContent=C.title||"Notre semaine";$("#sub").textContent=[C.place,base?N()+" jours · dès le "+dl(0,{day:"numeric",month:"short"}):""].filter(Boolean).join(" · ");document.title=C.title||"Séjour";
  $("#nav").innerHTML=base?TABS.map(t=>`<button data-act="tab" data-t="${t[0]}" class="${S.tab===t[0]?"on":""}"><i>${t[1]}</i>${t[2]}</button>`).join(""):"";
- if(S.day>=N())S.day=0;
+ if(S.day>=N())S.day=N()-1;if(S.day<0)S.day=0;
  $("#app").innerHTML=base?V[S.tab]():vSetup();
  Object.keys(S.dv).forEach(k=>{const el=document.getElementById(k);if(el&&"value" in el)el.value=S.dv[k]});
  if($(".gw"))$(".gw").scrollLeft=sx;
@@ -942,7 +944,7 @@ document.addEventListener("change",e=>{const el=e.target;if(el.id==="eP"){S.ex.p
  if(el.dataset.act==="tuN"){const n=+el.value,t=S.tu.teams;S.tu.teams=Array.from({length:n},(_,i)=>t[i]||"Équipe "+(i+1));render();return}
  if(el.dataset.act==="addMI"){if(el.value)setp("menu/"+el.dataset.k+"/ideas/"+el.value,1);return}
  if(el.dataset.act==="tickGrp"){el.dataset.ids.split(",").forEach(i=>setp("shop/"+i+"/done",el.checked?true:null));return}
- if(el.dataset.p)setp(el.dataset.p,el.dataset.chk?(el.checked?true:null):el.dataset.num?(el.value===""?null:+el.value):el.value)});
+ if(el.dataset.p){let v=el.dataset.chk?(el.checked?true:null):el.dataset.num?(el.value===""?null:+el.value):el.value;if(el.dataset.p==="cfg/days"){v=Math.max(1,Math.min(14,+v||1));el.value=v}if(el.dataset.p==="cfg/start"){if(!v)return;const shift=dayDiff(C.start,v),updates=[];if(shift)PL().forEach(p=>{if(p.arr!=null)updates.push({p:"people/"+p.id+"/arr",v:+p.arr-shift});if(p.dep!=null)updates.push({p:"people/"+p.id+"/dep",v:+p.dep-shift});L(p.abs).forEach(a=>{if(a.d1!=null)updates.push({p:"people/"+p.id+"/abs/"+a.id+"/d1",v:+a.d1-shift});if(a.d2!=null)updates.push({p:"people/"+p.id+"/abs/"+a.id+"/d2",v:+a.d2-shift})})});updates.push({p:"cfg/start",v});setBatch(updates);return}setp(el.dataset.p,v)}});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&["addItem","addIdea","addSP","addW","addCat"].includes(e.target.id))e.target.closest(".card").querySelector(".b,.g").click()});
 
 function boot(){sync();render();net();flush();poll()}
