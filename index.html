@@ -35,6 +35,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none}
 #pedit{scroll-margin-top:10px}
 .meal{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}.meal:first-of-type{border-top:0}
 .meal .t{width:46px;color:var(--mut);font-size:13px}.meal .n{flex:1}.meal .c{font-size:13px;color:var(--mut);white-space:nowrap}
+.home-recipes{display:grid;gap:5px;margin-top:7px}.home-recipe{padding:7px 9px;border-radius:8px;background:var(--bg);font-weight:550}.home-note{padding:7px 9px;border-left:3px solid var(--line);color:var(--mut);font-size:13px}
+.planned-note{display:flex;gap:7px;align-items:flex-start;margin:3px 0 7px;padding:7px 9px;border-radius:8px;background:var(--acc2);color:var(--acc);font-size:13px}.planned-note b{white-space:nowrap}
 .empty{color:var(--mut);font-style:italic}
 label.f{display:block;font-size:13px;color:var(--mut);margin:6px 0 2px}
 .vote.on{background:var(--acc);color:var(--on);border-color:var(--acc)}
@@ -173,11 +175,12 @@ function tuRound(){clearInterval(tuI);S.tu.left=Math.max(0,S.tu.t);if(S.tu.r>=3)
 const mIdeas=x=>[...new Set([...(x.idea?[x.idea]:[]),...Object.keys(x.ideas||{})])];
 const menuTxt=x=>[mIdeas(x).map(id=>((D.ideas||{})[id]||{}).title).filter(Boolean).join(" + "),x.text].filter(Boolean).map(esc).join(" — ");
 const slotLbl=s=>{const[d,m]=s.split("_"),mm=C.meals[m];return mm?dl(+d.slice(1),{weekday:"short",day:"numeric"})+" · "+mm.n:"?"};
+const plannedElsewhere=(id,k)=>plannedSlots(id).filter(s=>s!==k).map(slotLbl);
 
 function vHome(){
  const d=S.day,here=PL().filter(p=>cov(p,d)>0);
  const chips=here.map(p=>{let n="";if(Math.floor(A(p)/1440)===d)n="arrive "+hh(p.arrT);if(Math.floor(Z(p)/1440)===d)n+=(n?" · ":"")+"part "+hh(p.depT);if(!n&&cov(p,d)<1440)n="absent par moments";return`<span class="chip">${esc(p.n)}${n?`<small>${n}</small>`:""}</span>`}).join("");
- const meals=MS().map(m=>{const x=(D.menu||{})["d"+d+"_"+m.id]||{},pr=at(d,m.t);return`<div class="meal" data-act="goMenu"><div class="t">${esc(m.t)}</div><div class="n"><b>${esc(m.n)}</b><div style="margin-top:3px">${menuTxt(x)||'<span class="empty">à définir</span>'}</div>${x.place?`<div class="sub">📍 ${esc(x.place)}</div>`:""}</div><div class="c">👥 ${cnt(pr)}</div></div>`}).join("");
+ const meals=MS().map(m=>{const x=(D.menu||{})["d"+d+"_"+m.id]||{},pr=at(d,m.t),recipes=mIdeas(x).map(id=>((D.ideas||{})[id]||{}).title).filter(Boolean);return`<div class="meal" data-act="goMenu"><div class="t">${esc(m.t)}</div><div class="n"><b>${esc(m.n)}</b>${recipes.length?`<div class="home-recipes">${recipes.map(n=>`<div class="home-recipe">🍽️ ${esc(n)}</div>`).join("")}</div>`:'<div class="home-note">À définir</div>'}${x.text?`<div class="home-note">${esc(x.text)}</div>`:""}${x.place?`<div class="sub" style="margin-top:5px">📍 ${esc(x.place)}</div>`:""}</div><div class="c">👥 ${cnt(pr)}</div></div>`}).join("");
  const left=L(D.shop).filter(i=>!i.exp&&!i.done).length;
  return strip()+`<div class="card"><h2>${esc(dl(d,{weekday:"long",day:"numeric",month:"long"}))}</h2><div class="sub" style="margin-bottom:8px">${cnt(here)} personne(s) sur place</div><div class="chips">${chips||'<span class="empty">Personne pour l’instant</span>'}</div></div><div class="card"><h2>Repas du jour</h2>${meals}</div><div class="card row"><div class="grow"><b>🛒 ${left}</b> article(s) à acheter</div><button class="g" data-act="tab" data-t="shop">Voir</button></div>`}
 function vPeople(){
@@ -196,8 +199,8 @@ function vMenus(){
  const d=S.day,rid=L(D.ideas).sort((a,b)=>Object.keys(b.v||{}).length-Object.keys(a.v||{}).length);
  return strip()+MS().map(m=>{const k="d"+d+"_"+m.id,x=(D.menu||{})[k]||{},pr=at(d,m.t),b="menu/"+k+"/",sel=mIdeas(x).filter(id=>(D.ideas||{})[id]),free=rid.filter(i=>!sel.includes(i.id));
  return`<div class="card"><div class="row" style="margin-bottom:6px"><b class="grow">${esc(m.n)} <span class="sub">${esc(m.t)}</span></b><button class="g" style="padding:4px 10px;min-height:0" data-act="tog" data-k="np${k}">👥 ${cnt(pr)}</button></div>${S.o["np"+k]?`<div class="chips" style="margin-bottom:8px">${names(pr)||'<span class="empty">Personne</span>'}</div>`:""}
- ${sel.map(id=>{const i=D.ideas[id];return`<div class="row" style="margin-bottom:4px"><span class="grow">${i.veg?"🌱 ":""}${esc(i.title)}${lk(i.link)?` <a class="lnk" href="${esc(lk(i.link))}" target="_blank" rel="noopener noreferrer">🔗 recette</a>`:""}</span><button class="x" data-act="delMI" data-k="${k}" data-id="${id}">✕</button></div>`}).join("")}
- <div class="row"><select class="grow" data-p="${b}place">${placeOpts(x.place)}</select><select class="grow" data-act="addMI" data-k="${k}"><option value="">➕ Ajouter une recette…</option>${free.map(i=>{const elsewhere=plannedSlots(i.id).filter(s=>s!==k).map(slotLbl);return`<option value="${i.id}">${i.veg?"🌱 ":""}${esc(i.title)}${elsewhere.length?` · déjà ${esc(elsewhere.join(", "))}`:""} (👍 ${Object.keys(i.v||{}).length})</option>`}).join("")}</select></div>
+ ${sel.map(id=>{const i=D.ideas[id],elsewhere=plannedElsewhere(id,k);return`<div class="row" style="margin:7px 0 2px"><span class="grow" style="font-weight:600">${i.veg?"🌱 ":""}${esc(i.title)}${lk(i.link)?` <a class="lnk" href="${esc(lk(i.link))}" target="_blank" rel="noopener noreferrer">🔗 recette</a>`:""}</span><button class="x" data-act="delMI" data-k="${k}" data-id="${id}">✕</button></div>${elsewhere.length?`<div class="planned-note"><b>⚠️ Déjà prévue</b><span>Aussi au menu : ${esc(elsewhere.join(" · "))}</span></div>`:""}`}).join("")}
+ <div class="row"><select class="grow" data-p="${b}place">${placeOpts(x.place)}</select><select class="grow" data-act="addMI" data-k="${k}"><option value="">➕ Ajouter une recette…</option>${free.map(i=>{const elsewhere=plannedElsewhere(i.id,k);return`<option value="${i.id}">${elsewhere.length?"⚠️ DÉJÀ PRÉVUE · ":""}${i.veg?"🌱 ":""}${esc(i.title)}${elsewhere.length?` — ${esc(elsewhere.join(", "))}`:""} (👍 ${Object.keys(i.v||{}).length})</option>`}).join("")}</select></div>
  <textarea data-p="${b}text" rows="1" placeholder="Précisions…" style="width:100%;margin-top:6px">${esc(x.text)}</textarea></div>`}).join("")}
 function vIdeas(){
  const pl=plannedIds(),all=L(D.ideas).sort((a,b)=>Object.keys(b.v||{}).length-Object.keys(a.v||{}).length),l=all.filter(i=>S.rf==="un"?!pl.has(i.id):S.rf==="pl"?pl.has(i.id):S.rf==="veg"?i.veg:true),flt=`<div class="row" style="margin-bottom:8px">${[["all","Toutes",all.length],["un","Non planifiées",all.filter(i=>!pl.has(i.id)).length],["pl","Planifiées",all.filter(i=>pl.has(i.id)).length],["veg","🌱 Végé",all.filter(i=>i.veg).length]].map(([k,t,n])=>`<button class="g ${S.rf===k?"on":""}" data-act="rf" data-t="${k}">${t} (${n})</button>`).join("")}</div>`;
