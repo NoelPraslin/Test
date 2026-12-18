@@ -178,6 +178,7 @@ const mIdeas=x=>{const ids=[...new Set([...(x.idea?[x.idea]:[]),...Object.keys(x
 const menuTxt=x=>[mIdeas(x).map(id=>((D.ideas||{})[id]||{}).title).filter(Boolean).join(" + "),x.text].filter(Boolean).map(esc).join(" — ");
 const slotLbl=s=>{const[d,m]=s.split("_"),mm=C.meals[m];return mm?dl(+d.slice(1),{weekday:"short",day:"numeric"})+" · "+mm.n:"?"};
 const plannedElsewhere=(id,k)=>{const i=(D.ideas||{})[id];return i&&i.hidePlanNotice?[]:plannedSlots(id).filter(s=>s!==k).map(slotLbl)};
+function shiftMenuEarlier(){if(D.cfg&&D.cfg.recipesShiftedEarlier1){toast("Le décalage a déjà été appliqué");return}const updates=[],slots=Object.keys(D.menu||{}).map(k=>{const m=k.match(/^d(\d+)_(.+)$/);return m?{d:+m[1],m:m[2]}:null}).filter(Boolean),max=Math.max(0,...slots.map(s=>s.d));let moved=0;for(let d=1;d<=max;d++)[...new Set(slots.filter(s=>s.d===d).map(s=>s.m))].forEach(m=>{const sk="d"+d+"_"+m,dk="d"+(d-1)+"_"+m,src=(D.menu||{})[sk]||{},dst=(D.menu||{})[dk]||{},ids=mIdeas(src);if(!ids.length)return;const merged=[...new Set([...mIdeas(dst),...ids])],ideas={...(dst.ideas||{})};ids.forEach(id=>ideas[id]=1);updates.push({p:"menu/"+dk+"/ideas",v:ideas},{p:"menu/"+dk+"/order",v:merged},{p:"menu/"+sk+"/idea",v:null},{p:"menu/"+sk+"/ideas",v:null},{p:"menu/"+sk+"/order",v:null});moved+=ids.length});updates.push({p:"cfg/recipesShiftedEarlier1",v:true});setBatch(updates);toast(moved+" recette(s) décalée(s) vers le jour précédent")}
 
 function vHome(){
  const d=S.day,here=PL().filter(p=>cov(p,d)>0);
@@ -808,7 +809,7 @@ function vId(){const me=SL(S.me);return`<div class="card"><h2>👤 Mon identité
 
 function vSet(){
   return`${vId()}<div class="card"><h2>Le séjour</h2><label class="f">Titre</label>${inp("cfg/title",C.title,"",'style="width:100%"')}<label class="f">Lieu</label>${inp("cfg/place",C.place,"",'style="width:100%"')}
- <div class="row"><div class="grow"><label class="f">Premier jour</label><input type="date" data-p="cfg/start" value="${esc(C.start)}"></div><div class="grow"><label class="f">Nombre de jours (1 à 14)</label><input type="number" min="1" max="14" data-p="cfg/days" data-num="1" value="${N()}"></div></div></div>
+ <div class="row"><div class="grow"><label class="f">Premier jour</label><input type="date" data-p="cfg/start" value="${esc(C.start)}"></div><div class="grow"><label class="f">Nombre de jours (1 à 14)</label><input type="number" min="1" max="14" data-p="cfg/days" data-num="1" value="${N()}"></div></div></div>${D.cfg&&D.cfg.recipesShiftedEarlier1?"":'<div class="card"><h2>Correction du menu</h2><div class="sub" style="margin-bottom:8px">Déplacer les recettes d’un jour plus tôt : celles du jour 2 iront au jour 1, celles du jour 3 au jour 2, etc. Les recettes déjà au premier jour resteront en place.</div><button class="b" data-act="shiftMenuEarlier">Décaler les recettes d’un jour antérieur</button></div>'}
  <div class="card"><h2>Repas</h2>${MS().map(m=>`<div class="row" style="margin-bottom:6px"><div class="grow">${inp("cfg/meals/"+m.id+"/n",m.n,"Nom",'style="width:100%"')}</div><input type="time" data-p="cfg/meals/${m.id}/t" value="${esc(m.t)}"><button class="x" data-act="delMeal" data-id="${m.id}">🗑</button></div>`).join("")}<button class="g" data-act="addMeal">+ Ajouter un repas</button></div>
  <div class="card"><h2>Lieux des repas</h2><div class="sub">Séparés par des virgules</div>${inp("cfg/places",C.places,"",'style="width:100%"')}</div>
  <div class="card"><h2>📲 Application</h2>${matchMedia("(display-mode: standalone)").matches||navigator.standalone?'<div class="sub">✓ Application installée sur cet appareil.</div>':dip?'<button class="b" data-act="install">Installer l’application</button>':'<div class="sub">Sur iPhone : bouton Partager, puis « Sur l’écran d’accueil ». Sur Android : menu ⋮ du navigateur, puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».</div>'}</div>
@@ -862,6 +863,7 @@ document.addEventListener("click",e=>{if(e.target.closest("a"))return;const b=e.
  else if(a==="shopReset"){if(confirm("Vider toute la liste de courses ? Les ingrédients des recettes ne sont pas supprimés (tu pourras les renvoyer aux courses) et le budget n’est pas touché.")){const k=L(D.shop).filter(i=>!i.exp);k.forEach(i=>setp("shop/"+i.id,null));toast(k.length+" article(s) retiré(s)")}}
  else if(a==="rf"){S.rf=b.dataset.t;render()}
  else if(a==="hidePlanNotice"){setp("ideas/"+id+"/hidePlanNotice",true);toast("Rappel masqué pour cette recette")}
+ else if(a==="shiftMenuEarlier")shiftMenuEarlier();
  else if(a==="plan"){const d=$("#pd"+id).value,m=$("#pm"+id).value;if(!m){toast("Aucun repas configuré");return}setp("menu/d"+d+"_"+m+"/ideas/"+id,1);toast("Planifiée : "+slotLbl("d"+d+"_"+m))}
  else if(a==="unplan"){const k=b.dataset.k,x=(D.menu||{})[k]||{};if(x.idea===id)setp("menu/"+k+"/idea",null);setp("menu/"+k+"/ideas/"+id,null)}
  else if(a==="store"){S.store=b.dataset.v==="1";if(S.store)wl();else wlOff();render();scrollTo(0,0)}
